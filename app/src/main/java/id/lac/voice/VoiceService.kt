@@ -11,12 +11,13 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.twilio.audioswitch.AudioDevice
+import io.livekit.android.AudioOptions
 import io.livekit.android.LiveKit
 import io.livekit.android.LiveKitOverrides
-import io.livekit.android.RoomOptions
 import io.livekit.android.audio.AudioSwitchHandler
 import io.livekit.android.events.RoomEvent
 import io.livekit.android.events.collect
+import io.livekit.android.room.ConnectOptions
 import io.livekit.android.room.Room
 import io.livekit.android.room.participant.RemoteParticipant
 import io.livekit.android.room.track.RemoteAudioTrack
@@ -106,8 +107,7 @@ class VoiceService : Service() {
         }
         val r = LiveKit.create(
             applicationContext,
-            RoomOptions(autoSubscribe = Config.AUTO_SUBSCRIBE),
-            LiveKitOverrides(audioHandler = audioHandler),
+            overrides = LiveKitOverrides(audioOptions = AudioOptions(audioHandler = audioHandler)),
         )
         room = r
         var endReason: String? = null
@@ -126,7 +126,7 @@ class VoiceService : Service() {
 
         try {
             VoiceState.status.value = "Menyambung ke room…"
-            r.connect(t.url, t.token)
+            r.connect(t.url, t.token, options = ConnectOptions(autoSubscribe = Config.AUTO_SUBSCRIBE))
             micEnabled = true
             r.localParticipant.setMicrophoneEnabled(true)
             setConnected(true)

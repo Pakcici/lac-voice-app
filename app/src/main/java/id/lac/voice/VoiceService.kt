@@ -10,7 +10,11 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import com.twilio.audioswitch.AudioDevice
 import io.livekit.android.LiveKit
+import io.livekit.android.LiveKitOverrides
+import io.livekit.android.RoomOptions
+import io.livekit.android.audio.AudioSwitchHandler
 import io.livekit.android.events.RoomEvent
 import io.livekit.android.events.collect
 import io.livekit.android.room.Room
@@ -90,7 +94,21 @@ class VoiceService : Service() {
     }
 
     private suspend fun runVoice(t: TokenResult.Ok) {
-        val r = LiveKit.create(applicationContext)
+        // Bawaan LiveKit mengutamakan earpiece (speaker telinga) -> suara pemain nyaris tak terdengar.
+        // Urutan di bawah: headset Bluetooth/kabel dulu, lalu speaker HP, earpiece paling akhir.
+        val audioHandler = AudioSwitchHandler(applicationContext).apply {
+            preferredDeviceList = listOf(
+                AudioDevice.BluetoothHeadset::class.java,
+                AudioDevice.WiredHeadset::class.java,
+                AudioDevice.Speakerphone::class.java,
+                AudioDevice.Earpiece::class.java,
+            )
+        }
+        val r = LiveKit.create(
+            applicationContext,
+            RoomOptions(autoSubscribe = Config.AUTO_SUBSCRIBE),
+            LiveKitOverrides(audioHandler = audioHandler),
+        )
         room = r
         var endReason: String? = null
 
@@ -115,6 +133,8 @@ class VoiceService : Service() {
             VoiceState.status.value = "Tersambung sebagai ${t.identity}. Bicara saja."
 
             var session = t.session
+            var lastOkAt = System.currentTimeMillis()
+            var problem: String? = null
             while (scope.isActive && endReason == null) {
                 when (val res = withContext(Dispatchers.IO) { Api.fetchNearby(session) }) {
                     is NearbyResult.Ok -> {
@@ -123,6 +143,8 @@ class VoiceService : Service() {
                         } else {
                             volumes = res.volumes
                             nearbyCount = res.volumes.size
+                            lastOkAt = System.currentTimeMillis()
+                            problem = null
                         }
                     }
                     NearbyResult.SessionExpired -> {
@@ -134,13 +156,18 @@ class VoiceService : Service() {
                             endReason = "Sesi berakhir."
                         }
                     }
-                    NearbyResult.Unavailable -> {
-                        volumes = emptyMap()      // gagal -> semua diam, tidak ada suara nyasar
-                        nearbyCount = 0
+                    is NearbyResult.Unavailable -> {
+                        problem = res.reason
+                        // gagal sesaat: pertahankan volume terakhir; baru bisu kalau gagal terus (KEEP_VOLUME_MS)
+                        if (System.currentTimeMillis() - lastOkAt > Config.KEEP_VOLUME_MS) {
+                            volumes = emptyMap()
+                            nearbyCount = 0
+                        }
                     }
                 }
                 if (endReason == null) {
                     for (participant in r.remoteParticipants.values) applyVolumeTo(participant)
+                    VoiceState.status.value = statusText(t.identity, r, problem)
                     updateBubble()
                 }
                 delay(Config.POLL_MS)
@@ -168,6 +195,26 @@ class VoiceService : Service() {
 
         VoiceState.status.value = endReason ?: "Selesai."
         delay(2000)   // beri waktu pesan terbaca sebelum kembali menunggu
+    }
+
+    /** Status yang menunjukkan siapa yang terdengar dan kenapa belum (belum di room / belum ada audio). */
+    private fun statusText(identity: String, r: Room, problem: String?): String {
+        val head = "Tersambung sebagai $identity."
+        if (problem != null) return "$head Server nearby gagal ($problem)."
+        val audible = volumes.filter { it.value > 0.0 }
+        if (audible.isEmpty()) return "$head Tidak ada pemain terdengar."
+        val remotes = r.remoteParticipants.values
+        val lines = audible.entries.joinToString(", ") { (name, v) ->
+            val p = remotes.firstOrNull { it.identity?.value?.lowercase() == name }
+            val hasAudio = p?.getTrackPublication(Track.Source.MICROPHONE)?.track != null
+            val note = when {
+                p == null -> " (belum di room)"
+                !hasAudio -> " (belum ada audio)"
+                else -> ""
+            }
+            "$name ${(v * 100).toInt()}%$note"
+        }
+        return "$head Terdengar: $lines"
     }
 
     private fun applyVolumeTo(participant: RemoteParticipant) {

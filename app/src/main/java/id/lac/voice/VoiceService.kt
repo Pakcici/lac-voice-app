@@ -17,7 +17,6 @@ import io.livekit.android.LiveKitOverrides
 import io.livekit.android.audio.AudioSwitchHandler
 import io.livekit.android.events.RoomEvent
 import io.livekit.android.events.collect
-import io.livekit.android.room.ConnectOptions
 import io.livekit.android.room.Room
 import io.livekit.android.room.participant.RemoteParticipant
 import io.livekit.android.room.track.RemoteAudioTrack
@@ -126,7 +125,7 @@ class VoiceService : Service() {
 
         try {
             VoiceState.status.value = "Menyambung ke room…"
-            r.connect(t.url, t.token, options = ConnectOptions(autoSubscribe = Config.AUTO_SUBSCRIBE))
+            r.connect(t.url, t.token)
             micEnabled = true
             r.localParticipant.setMicrophoneEnabled(true)
             setConnected(true)

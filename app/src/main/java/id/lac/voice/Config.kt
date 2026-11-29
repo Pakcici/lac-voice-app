@@ -9,4 +9,13 @@ object Config {
 
     /** Seberapa sering app mengecek "sudah masuk game belum?" saat menunggu (milidetik). */
     const val WAIT_POLL_MS = 3000L
+
+    /** Kalau /nearby gagal sesaat, volume terakhir dipertahankan selama ini (ms) sebelum semua dibisukan. */
+    const val KEEP_VOLUME_MS = 3000L
+
+    /**
+     * true = LiveKit otomatis subscribe semua track (server tetap bisa mencabut lewat UpdateSubscriptions).
+     * false = app hanya mendengar track yang di-subscribe server. Ubah ke false setelah suara terbukti jalan.
+     */
+    const val AUTO_SUBSCRIBE = true
 }

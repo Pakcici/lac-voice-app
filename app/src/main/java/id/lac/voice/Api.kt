@@ -18,7 +18,8 @@ sealed class NearbyResult {
     /** [volumes]: nama pemain (huruf kecil) -> volume 0.0..1.0. [active] false = pemain sudah keluar dari game. */
     data class Ok(val volumes: Map<String, Double>, val active: Boolean) : NearbyResult()
     object SessionExpired : NearbyResult()
-    object Unavailable : NearbyResult()
+    /** [reason]: alasan singkat (kode HTTP + pesan server) supaya bisa ditampilkan, bukan diam saja. */
+    data class Unavailable(val reason: String) : NearbyResult()
 }
 
 object Api {
@@ -80,10 +81,10 @@ object Api {
                     NearbyResult.Ok(volumes, json.optBoolean("active", true))
                 }
                 401 -> NearbyResult.SessionExpired
-                else -> NearbyResult.Unavailable
+                else -> NearbyResult.Unavailable("HTTP $code: ${json.optString("error", "gagal")}")
             }
         } catch (e: Exception) {
-            NearbyResult.Unavailable
+            NearbyResult.Unavailable("tidak bisa menghubungi server")
         }
     }
 }

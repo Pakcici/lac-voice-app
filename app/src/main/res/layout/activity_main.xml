@@ -12,23 +12,25 @@
         android:textSize="26sp"
         android:textStyle="bold" />
 
+    <EditText
+        android:id="@+id/codeInput"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:gravity="center"
+        android:hint="Kode 6 digit dari game"
+        android:importantForAutofill="no"
+        android:inputType="number"
+        android:maxLength="6"
+        android:textSize="30sp"
+        android:visibility="gone" />
+
     <Button
         android:id="@+id/actionButton"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="28dp"
         android:text="Mulai" />
-
-    <TextView
-        android:id="@+id/pairCodeText"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
-        android:gravity="center"
-        android:textIsSelectable="true"
-        android:textSize="44sp"
-        android:textStyle="bold"
-        android:visibility="gone" />
 
     <TextView
         android:id="@+id/statusText"
@@ -42,7 +44,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="28dp"
-        android:text="Pertama kali: tekan Pasangkan, lalu ketik kode yang muncul di game. Setelah itu cukup tekan Mulai sekali, lalu main LAC seperti biasa. App tersambung otomatis saat kamu masuk game dan putus otomatis saat kamu keluar. Tombol melayang: ketuk = mic nyala/mati, tekan lama = buka app ini."
+        android:text="Pertama kali: di game ketik perintah voice untuk mendapat kode, masukkan kodenya di sini, lalu tekan Hubungkan. Setelah itu cukup tekan Mulai sekali, lalu main LAC seperti biasa. App tersambung otomatis saat kamu masuk game dan putus otomatis saat kamu keluar. Tombol melayang: ketuk = mic nyala/mati, tekan lama = buka app ini."
         android:textSize="13sp" />
 
     <TextView

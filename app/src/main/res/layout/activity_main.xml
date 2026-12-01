@@ -20,6 +20,17 @@
         android:text="Mulai" />
 
     <TextView
+        android:id="@+id/pairCodeText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:gravity="center"
+        android:textIsSelectable="true"
+        android:textSize="44sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <TextView
         android:id="@+id/statusText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -31,7 +42,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="28dp"
-        android:text="Cukup tekan Mulai sekali, lalu main LAC seperti biasa. App tersambung otomatis saat kamu masuk game dan putus otomatis saat kamu keluar. Tombol melayang: ketuk = mic nyala/mati, tekan lama = buka app ini."
+        android:text="Pertama kali: tekan Pasangkan, lalu ketik kode yang muncul di game. Setelah itu cukup tekan Mulai sekali, lalu main LAC seperti biasa. App tersambung otomatis saat kamu masuk game dan putus otomatis saat kamu keluar. Tombol melayang: ketuk = mic nyala/mati, tekan lama = buka app ini."
         android:textSize="13sp" />
 
     <TextView
@@ -40,4 +51,12 @@
         android:layout_marginTop="14dp"
         android:text="Tips: matikan penghematan baterai untuk app ini (Pengaturan, Baterai) supaya suara tetap jalan saat kamu bermain."
         android:textSize="13sp" />
+
+    <Button
+        android:id="@+id/unpairButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:text="Lepas pairing"
+        android:visibility="gone" />
 </LinearLayout>

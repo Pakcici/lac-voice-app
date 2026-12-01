@@ -10,7 +10,7 @@ object Config {
     /** Seberapa sering app mengecek "sudah masuk game belum?" saat menunggu (milidetik). */
     const val WAIT_POLL_MS = 3000L
 
-    /** Perintah di game untuk memasukkan kode pairing (hanya teks petunjuk di layar app). */
+    /** Perintah di game untuk meminta kode pairing (hanya teks petunjuk di layar app). */
     const val PAIR_COMMAND = "/voice"
 
     /** Kalau /nearby gagal sesaat, volume terakhir dipertahankan selama ini (ms) sebelum semua dibisukan. */

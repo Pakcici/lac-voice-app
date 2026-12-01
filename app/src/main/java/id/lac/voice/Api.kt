@@ -22,16 +22,9 @@ sealed class NearbyResult {
     data class Unavailable(val reason: String) : NearbyResult()
 }
 
-sealed class PairStart {
-    data class Ok(val code: String, val pairId: String, val expiresIn: Int) : PairStart()
-    data class Error(val message: String) : PairStart()
-}
-
-sealed class PairStatus {
-    object Pending : PairStatus()
-    object Expired : PairStatus()
-    data class Paired(val deviceToken: String, val identity: String) : PairStatus()
-    data class Error(val message: String) : PairStatus()
+sealed class PairClaim {
+    data class Ok(val deviceToken: String, val identity: String) : PairClaim()
+    data class Error(val message: String) : PairClaim()
 }
 
 object Api {
@@ -78,31 +71,17 @@ object Api {
         }
     }
 
-    /** Mulai pairing: server memberi kode 6 digit untuk diketik di game. */
-    fun pairStart(): PairStart {
+    /** Tukar kode 6 digit dari game dengan device token. Kode hangus setelah dipakai. */
+    fun pairClaim(code: String): PairClaim {
         return try {
-            val (code, json) = get("/pair/start")
-            if (code == 200) {
-                PairStart.Ok(json.getString("code"), json.getString("pair_id"), json.optInt("expires_in", 300))
+            val (status, json) = get("/pair/claim?code=" + URLEncoder.encode(code, "UTF-8"))
+            if (status == 200 && json.optString("state") == "paired") {
+                PairClaim.Ok(json.getString("device_token"), json.getString("identity"))
             } else {
-                PairStart.Error(json.optString("error", "Gagal membuat kode (HTTP $code)"))
+                PairClaim.Error(json.optString("error", "Gagal memasangkan (HTTP $status)"))
             }
         } catch (e: Exception) {
-            PairStart.Error("Tidak bisa menghubungi server: ${e.message}")
-        }
-    }
-
-    fun pairStatus(pairId: String): PairStatus {
-        return try {
-            val (code, json) = get("/pair/status?pair_id=" + URLEncoder.encode(pairId, "UTF-8"))
-            if (code != 200) return PairStatus.Error("HTTP $code")
-            when (json.optString("state")) {
-                "paired" -> PairStatus.Paired(json.getString("device_token"), json.getString("identity"))
-                "expired" -> PairStatus.Expired
-                else -> PairStatus.Pending
-            }
-        } catch (e: Exception) {
-            PairStatus.Error("Tidak bisa menghubungi server: ${e.message}")
+            PairClaim.Error("Tidak bisa menghubungi server: ${e.message}")
         }
     }
 

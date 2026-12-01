@@ -54,6 +54,8 @@ class VoiceService : Service() {
     @Volatile
     private var connected = false
 
+    private var stopMessage: String? = null
+
     @Volatile
     private var nearbyCount = 0
 
@@ -82,15 +84,30 @@ class VoiceService : Service() {
     private suspend fun waitForToken(): TokenResult.Ok? {
         setConnected(false)
         while (scope.isActive) {
-            when (val result = withContext(Dispatchers.IO) { Api.fetchToken() }) {
+            val device = Store.deviceToken(applicationContext)
+            if (device == null) {
+                stopWithMessage("Belum dipasangkan. Buka app lalu tekan Pasangkan.")
+                return null
+            }
+            when (val result = withContext(Dispatchers.IO) { Api.fetchToken(device) }) {
                 is TokenResult.Ok -> return result
                 is TokenResult.Waiting -> VoiceState.status.value = "Menunggu kamu masuk game…"
-                is TokenResult.Ambiguous -> VoiceState.status.value = result.message
+                is TokenResult.Unpaired -> {
+                    Store.clearPairing(applicationContext)
+                    stopWithMessage("Pairing dicabut. Buka app lalu pasangkan lagi.")
+                    return null
+                }
                 is TokenResult.Error -> VoiceState.status.value = result.message
             }
             delay(Config.WAIT_POLL_MS)
         }
         return null
+    }
+
+    /** Hentikan layanan tapi pertahankan pesan ini di layar (bukan "Dihentikan."). */
+    private fun stopWithMessage(message: String) {
+        stopMessage = message
+        stopSelf()
     }
 
     private suspend fun runVoice(t: TokenResult.Ok) {
@@ -148,7 +165,8 @@ class VoiceService : Service() {
                     }
                     NearbyResult.SessionExpired -> {
                         // server dimulai ulang: minta sesi baru untuk pemain yang sama
-                        val again = withContext(Dispatchers.IO) { Api.fetchToken() }
+                        val device = Store.deviceToken(applicationContext)
+                        val again = if (device != null) withContext(Dispatchers.IO) { Api.fetchToken(device) } else null
                         if (again is TokenResult.Ok && again.identity == t.identity) {
                             session = again.session
                         } else {
@@ -279,7 +297,7 @@ class VoiceService : Service() {
         } catch (e: Exception) {
             // abaikan
         }
-        VoiceState.status.value = "Dihentikan."
+        VoiceState.status.value = stopMessage ?: "Dihentikan."
         VoiceState.running.value = false
         super.onDestroy()
     }

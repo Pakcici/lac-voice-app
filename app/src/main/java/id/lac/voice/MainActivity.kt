@@ -25,6 +25,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var actionButton: Button
     private lateinit var unpairButton: Button
+    private lateinit var bubbleButton: Button
     private lateinit var statusText: TextView
     private lateinit var codeInput: EditText
     private var claiming = false
@@ -41,6 +42,7 @@ class MainActivity : AppCompatActivity() {
 
         actionButton = findViewById(R.id.actionButton)
         unpairButton = findViewById(R.id.unpairButton)
+        bubbleButton = findViewById(R.id.bubbleButton)
         statusText = findViewById(R.id.statusText)
         codeInput = findViewById(R.id.codeInput)
 
@@ -52,6 +54,13 @@ class MainActivity : AppCompatActivity() {
             }
         }
         unpairButton.setOnClickListener { unpair() }
+        bubbleButton.setOnClickListener {
+            if (VoiceState.running.value) {
+                stopService(Intent(this, VoiceService::class.java))
+            } else {
+                requestPermissionsThenStart()     // layanan jalan, tombol melayang "KODE" muncul di atas game
+            }
+        }
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -111,6 +120,8 @@ class MainActivity : AppCompatActivity() {
         val paired = Store.deviceToken(this) != null
         val running = VoiceState.running.value
         codeInput.visibility = if (paired) View.GONE else View.VISIBLE
+        bubbleButton.visibility = if (paired) View.GONE else View.VISIBLE
+        bubbleButton.text = if (running) "Berhenti" else "Masukkan kode lewat tombol melayang"
         unpairButton.visibility = if (paired && !running) View.VISIBLE else View.GONE
         actionButton.text = when {
             !paired -> "Hubungkan"

@@ -19,7 +19,8 @@ import kotlin.math.abs
 /**
  * Tombol melayang kecil di atas aplikasi lain (termasuk game).
  * Ketuk = nyalakan/matikan mic. Tekan lama = buka app ini. Bisa digeser.
- * Abu-abu = menunggu masuk game, hijau = mic menyala, merah = mic dimatikan.
+ * Abu-abu = menunggu masuk game, hijau = mic menyala, merah = mic dimatikan,
+ * oranye "KODE" = belum dipasangkan (ketuk untuk memasukkan kode di papan angka).
  */
 class FloatingBubble(
     private val context: Context,
@@ -79,11 +80,12 @@ class FloatingBubble(
         }
     }
 
-    fun update(connected: Boolean, micOn: Boolean, nearby: Int) {
+    fun update(connected: Boolean, micOn: Boolean, nearby: Int, needsPairing: Boolean = false) {
         val view = bubbleView ?: return
         val label: String
         val color: Int
         when {
+            needsPairing -> { label = "KODE"; color = ORANGE }
             !connected -> { label = "…"; color = GRAY }
             micOn -> { label = "MIC\n$nearby"; color = GREEN }
             else -> { label = "MUTE\n$nearby"; color = RED }
@@ -149,5 +151,6 @@ class FloatingBubble(
         private val GRAY = Color.parseColor("#616161")
         private val GREEN = Color.parseColor("#2E7D32")
         private val RED = Color.parseColor("#C62828")
+        private val ORANGE = Color.parseColor("#EF6C00")
     }
 }

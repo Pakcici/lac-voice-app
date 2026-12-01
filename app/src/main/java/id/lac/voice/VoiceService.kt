@@ -44,6 +44,8 @@ class VoiceService : Service() {
     private var mainJob: Job? = null
     private var room: Room? = null
     private var bubble: FloatingBubble? = null
+    private var pad: PairPad? = null
+    private var autoOpenedPad = false
 
     @Volatile
     private var volumes: Map<String, Double> = emptyMap()
@@ -86,16 +88,25 @@ class VoiceService : Service() {
         while (scope.isActive) {
             val device = Store.deviceToken(applicationContext)
             if (device == null) {
-                stopWithMessage("Belum dipasangkan. Buka app lalu tekan Pasangkan.")
-                return null
+                // belum dipasangkan: tetap hidup, tombol melayang jadi oranye "KODE" untuk input kode di atas game
+                VoiceState.status.value =
+                    "Belum dipasangkan. Ketuk tombol melayang untuk memasukkan kode (ketik ${Config.PAIR_COMMAND} di game)."
+                updateBubble()
+                if (!autoOpenedPad) {
+                    autoOpenedPad = true
+                    openPad()
+                }
+                delay(Config.WAIT_POLL_MS)
+                continue
             }
             when (val result = withContext(Dispatchers.IO) { Api.fetchToken(device) }) {
                 is TokenResult.Ok -> return result
                 is TokenResult.Waiting -> VoiceState.status.value = "Menunggu kamu masuk game…"
                 is TokenResult.Unpaired -> {
-                    Store.clearPairing(applicationContext)
-                    stopWithMessage("Pairing dicabut. Buka app lalu pasangkan lagi.")
-                    return null
+                    Store.clearPairing(applicationContext)    // putaran berikutnya: minta kode baru lewat papan angka
+                    autoOpenedPad = false
+                    VoiceState.status.value = "Pairing dicabut. Masukkan kode baru lewat tombol melayang."
+                    updateBubble()
                 }
                 is TokenResult.Error -> VoiceState.status.value = result.message
             }
@@ -104,10 +115,40 @@ class VoiceService : Service() {
         return null
     }
 
-    /** Hentikan layanan tapi pertahankan pesan ini di layar (bukan "Dihentikan."). */
-    private fun stopWithMessage(message: String) {
-        stopMessage = message
-        stopSelf()
+    // ---- papan angka kode pairing di atas game ----
+
+    private fun togglePad() {
+        if (pad?.isShowing() == true) closePad() else openPad()
+    }
+
+    private fun openPad() {
+        val p = pad ?: PairPad(this, onSubmit = { code -> submitPairCode(code) }, onClose = { closePad() }).also { pad = it }
+        if (!p.show()) {
+            VoiceState.status.value = "Izinkan \"Tampil di atas aplikasi lain\" untuk papan kode, atau isi kode di app."
+        }
+    }
+
+    private fun closePad() {
+        pad?.hide()
+    }
+
+    private fun submitPairCode(code: String) {
+        scope.launch {
+            when (val r = withContext(Dispatchers.IO) { Api.pairClaim(code) }) {
+                is PairClaim.Ok -> {
+                    Store.savePairing(applicationContext, r.deviceToken, r.identity)
+                    VoiceState.status.value = "Terpasang sebagai ${r.identity}."
+                    pad?.showMessage("Terpasang sebagai ${r.identity}.")
+                    updateBubble()
+                    delay(1500)
+                    closePad()
+                }
+                is PairClaim.Error -> {
+                    pad?.showMessage(r.message)
+                    pad?.reset()
+                }
+            }
+        }
     }
 
     private suspend fun runVoice(t: TokenResult.Ok) {
@@ -245,7 +286,11 @@ class VoiceService : Service() {
 
     private fun showBubble() {
         if (bubble != null) return
-        val b = FloatingBubble(this, onTap = { toggleMic() }, onLongPress = { openApp() })
+        val b = FloatingBubble(
+            this,
+            onTap = { if (Store.deviceToken(applicationContext) == null) togglePad() else toggleMic() },
+            onLongPress = { openApp() },
+        )
         if (b.show()) {
             bubble = b
             updateBubble()
@@ -259,7 +304,7 @@ class VoiceService : Service() {
     }
 
     private fun updateBubble() {
-        bubble?.update(connected, micEnabled, nearbyCount)
+        bubble?.update(connected, micEnabled, nearbyCount, Store.deviceToken(applicationContext) == null)
     }
 
     private fun toggleMic() {
@@ -290,6 +335,8 @@ class VoiceService : Service() {
 
     override fun onDestroy() {
         scope.cancel()
+        pad?.hide()
+        pad = null
         bubble?.hide()
         bubble = null
         try {

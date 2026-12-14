@@ -14,11 +14,13 @@ import com.twilio.audioswitch.AudioDevice
 import io.livekit.android.AudioOptions
 import io.livekit.android.LiveKit
 import io.livekit.android.LiveKitOverrides
+import io.livekit.android.RoomOptions
 import io.livekit.android.audio.AudioSwitchHandler
 import io.livekit.android.events.RoomEvent
 import io.livekit.android.events.collect
 import io.livekit.android.room.Room
 import io.livekit.android.room.participant.RemoteParticipant
+import io.livekit.android.room.track.AudioTrackPublishDefaults
 import io.livekit.android.room.track.RemoteAudioTrack
 import io.livekit.android.room.track.Track
 import kotlinx.coroutines.CancellationException
@@ -31,6 +33,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 
 /**
  * Layanan latar depan, otomatis tanpa input:
@@ -49,6 +52,12 @@ class VoiceService : Service() {
 
     @Volatile
     private var volumes: Map<String, Double> = emptyMap()
+
+    // volume yang terakhir benar-benar dipasang per pemain (supaya setVolume tidak dipanggil berulang tanpa perubahan)
+    private val appliedVolumes = HashMap<String, Double>()
+
+    // keadaan bubble terakhir; bubble hanya digambar ulang kalau berubah (hemat kerja di thread utama saat main game)
+    private var lastBubbleKey: String? = null
 
     @Volatile
     private var micEnabled = true
@@ -162,8 +171,11 @@ class VoiceService : Service() {
                 AudioDevice.Earpiece::class.java,
             )
         }
+        appliedVolumes.clear()
         val r = LiveKit.create(
             applicationContext,
+            // KUALITAS: bitrate Opus lebih tinggi untuk suara mikrofon. Kalau build error di dua baris ini, hapus saja.
+            options = RoomOptions(audioTrackPublishDefaults = AudioTrackPublishDefaults(audioBitrate = Config.AUDIO_BITRATE_BPS)),
             overrides = LiveKitOverrides(audioOptions = AudioOptions(audioHandler = audioHandler)),
         )
         room = r
@@ -172,7 +184,7 @@ class VoiceService : Service() {
         val eventsJob = scope.launch {
             r.events.collect { event ->
                 when (event) {
-                    is RoomEvent.TrackSubscribed -> applyVolumeTo(event.participant)
+                    is RoomEvent.TrackSubscribed -> applyVolumeTo(event.participant, force = true)
                     is RoomEvent.Disconnected -> {
                         if (endReason == null) endReason = "Terputus dari server."
                     }
@@ -225,10 +237,12 @@ class VoiceService : Service() {
                 }
                 if (endReason == null) {
                     for (participant in r.remoteParticipants.values) applyVolumeTo(participant)
-                    VoiceState.status.value = statusText(t.identity, r, problem)
+                    val text = statusText(t.identity, r, problem)
+                    if (VoiceState.status.value != text) VoiceState.status.value = text
                     updateBubble()
                 }
-                delay(Config.POLL_MS)
+                // tidak ada pemain di sekitar: poll lebih jarang (hemat baterai dan data)
+                delay(if (volumes.isEmpty()) Config.POLL_IDLE_MS else Config.POLL_MS)
             }
         } catch (e: CancellationException) {
             throw e
@@ -237,6 +251,7 @@ class VoiceService : Service() {
         } finally {
             eventsJob.cancel()
             volumes = emptyMap()
+            appliedVolumes.clear()
             try {
                 r.disconnect()
             } catch (e: Exception) {
@@ -275,11 +290,15 @@ class VoiceService : Service() {
         return "$head Terdengar: $lines"
     }
 
-    private fun applyVolumeTo(participant: RemoteParticipant) {
+    private fun applyVolumeTo(participant: RemoteParticipant, force: Boolean = false) {
         val id = participant.identity?.value ?: return
-        val volume = volumes[id.lowercase()] ?: 0.0     // yang tidak ada di daftar = diam
-        val track = participant.getTrackPublication(Track.Source.MICROPHONE)?.track as? RemoteAudioTrack
-        track?.setVolume(volume)
+        val key = id.lowercase()
+        val volume = volumes[key] ?: 0.0     // yang tidak ada di daftar = diam
+        val track = participant.getTrackPublication(Track.Source.MICROPHONE)?.track as? RemoteAudioTrack ?: return
+        val last = appliedVolumes[key]
+        if (!force && last != null && abs(last - volume) < 0.01) return   // tidak berubah, lewati
+        track.setVolume(volume)
+        appliedVolumes[key] = volume
     }
 
     // ---- tombol melayang ----
@@ -293,6 +312,7 @@ class VoiceService : Service() {
         )
         if (b.show()) {
             bubble = b
+            lastBubbleKey = null
             updateBubble()
         }
     }
@@ -304,7 +324,11 @@ class VoiceService : Service() {
     }
 
     private fun updateBubble() {
-        bubble?.update(connected, micEnabled, nearbyCount, Store.deviceToken(applicationContext) == null)
+        val unpaired = Store.deviceToken(applicationContext) == null
+        val key = "$connected|$micEnabled|$nearbyCount|$unpaired"
+        if (key == lastBubbleKey) return
+        lastBubbleKey = key
+        bubble?.update(connected, micEnabled, nearbyCount, unpaired)
     }
 
     private fun toggleMic() {

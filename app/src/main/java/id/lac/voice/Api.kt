@@ -44,8 +44,9 @@ object Api {
                 JSONObject()
             }
             return Pair(code, json)
-        } finally {
-            conn.disconnect()
+        } catch (e: Exception) {
+            conn.disconnect()   // gagal: tutup koneksi. Kalau sukses, koneksi sengaja DIBIARKAN terbuka supaya dipakai ulang (keep-alive)
+            throw e
         }
     }
 

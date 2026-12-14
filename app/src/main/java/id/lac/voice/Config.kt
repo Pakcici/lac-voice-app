@@ -10,9 +10,6 @@ object Config {
     /** Jeda polling saat tidak ada pemain di sekitar (ms): lebih hemat baterai dan data, tidak ada volume yang perlu diatur. */
     const val POLL_IDLE_MS = 600L
 
-    /** Bitrate suara mikrofon yang dikirim (bit/detik). 32 kbps jernih untuk bicara; bawaan LiveKit 20 kbps. */
-    const val AUDIO_BITRATE_BPS = 32_000
-
     /** Seberapa sering app mengecek "sudah masuk game belum?" saat menunggu (milidetik). */
     const val WAIT_POLL_MS = 3000L
 

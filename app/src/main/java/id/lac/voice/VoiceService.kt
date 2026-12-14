@@ -14,13 +14,11 @@ import com.twilio.audioswitch.AudioDevice
 import io.livekit.android.AudioOptions
 import io.livekit.android.LiveKit
 import io.livekit.android.LiveKitOverrides
-import io.livekit.android.RoomOptions
 import io.livekit.android.audio.AudioSwitchHandler
 import io.livekit.android.events.RoomEvent
 import io.livekit.android.events.collect
 import io.livekit.android.room.Room
 import io.livekit.android.room.participant.RemoteParticipant
-import io.livekit.android.room.track.AudioTrackPublishDefaults
 import io.livekit.android.room.track.RemoteAudioTrack
 import io.livekit.android.room.track.Track
 import kotlinx.coroutines.CancellationException
@@ -174,8 +172,6 @@ class VoiceService : Service() {
         appliedVolumes.clear()
         val r = LiveKit.create(
             applicationContext,
-            // KUALITAS: bitrate Opus lebih tinggi untuk suara mikrofon. Kalau build error di dua baris ini, hapus saja.
-            options = RoomOptions(audioTrackPublishDefaults = AudioTrackPublishDefaults(audioBitrate = Config.AUDIO_BITRATE_BPS)),
             overrides = LiveKitOverrides(audioOptions = AudioOptions(audioHandler = audioHandler)),
         )
         room = r

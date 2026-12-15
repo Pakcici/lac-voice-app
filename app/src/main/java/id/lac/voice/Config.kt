@@ -10,6 +10,12 @@ object Config {
     /** Jeda polling saat tidak ada pemain di sekitar (ms): lebih hemat baterai dan data, tidak ada volume yang perlu diatur. */
     const val POLL_IDLE_MS = 600L
 
+    /** Penghalusan volume: seberapa sering volume digeser menuju target (ms). */
+    const val SMOOTH_TICK_MS = 80L
+
+    /** Penghalusan volume: porsi jarak ke target yang ditempuh tiap langkah (0..1). Kecil = lebih halus tapi lebih lambat. */
+    const val SMOOTH_FACTOR = 0.35
+
     /** Seberapa sering app mengecek "sudah masuk game belum?" saat menunggu (milidetik). */
     const val WAIT_POLL_MS = 3000L
 

@@ -189,6 +189,17 @@ class VoiceService : Service() {
             }
         }
 
+        // menggeser volume tiap pemain pelan-pelan menuju target dari server (tanpa lonjakan yang terdengar putus-putus)
+        val smoothJob = scope.launch {
+            while (isActive) {
+                var moving = false
+                for (participant in r.remoteParticipants.values) {
+                    if (applyVolumeTo(participant)) moving = true
+                }
+                delay(if (moving) Config.SMOOTH_TICK_MS else Config.POLL_MS)
+            }
+        }
+
         try {
             VoiceState.status.value = "Menyambung ke room…"
             r.connect(t.url, t.token)
@@ -232,7 +243,6 @@ class VoiceService : Service() {
                     }
                 }
                 if (endReason == null) {
-                    for (participant in r.remoteParticipants.values) applyVolumeTo(participant)
                     val text = statusText(t.identity, r, problem)
                     if (VoiceState.status.value != text) VoiceState.status.value = text
                     updateBubble()
@@ -246,6 +256,7 @@ class VoiceService : Service() {
             endReason = "Gagal menyambung: ${e.message}"
         } finally {
             eventsJob.cancel()
+            smoothJob.cancel()
             volumes = emptyMap()
             appliedVolumes.clear()
             try {
@@ -286,15 +297,24 @@ class VoiceService : Service() {
         return "$head Terdengar: $lines"
     }
 
-    private fun applyVolumeTo(participant: RemoteParticipant, force: Boolean = false) {
-        val id = participant.identity?.value ?: return
+    /** Geser volume pemain ini menuju target. Return true kalau masih bergerak (belum sampai target). */
+    private fun applyVolumeTo(participant: RemoteParticipant, force: Boolean = false): Boolean {
+        val id = participant.identity?.value ?: return false
         val key = id.lowercase()
-        val volume = volumes[key] ?: 0.0     // yang tidak ada di daftar = diam
-        val track = participant.getTrackPublication(Track.Source.MICROPHONE)?.track as? RemoteAudioTrack ?: return
-        val last = appliedVolumes[key]
-        if (!force && last != null && abs(last - volume) < 0.01) return   // tidak berubah, lewati
-        track.setVolume(volume)
-        appliedVolumes[key] = volume
+        val target = volumes[key] ?: 0.0     // yang tidak ada di daftar = diam
+        val track = participant.getTrackPublication(Track.Source.MICROPHONE)?.track as? RemoteAudioTrack ?: return false
+        val last: Double? = appliedVolumes[key]
+        val base: Double = last ?: target
+        val next = when {
+            force || last == null -> target                                   // track baru: langsung ke target
+            abs(target - base) < 0.02 -> target                               // sudah dekat: tempel ke target
+            else -> base + (target - base) * Config.SMOOTH_FACTOR             // geser sebagian saja
+        }
+        if (last == null || next != last) {
+            track.setVolume(next)
+            appliedVolumes[key] = next
+        }
+        return next != target
     }
 
     // ---- tombol melayang ----
